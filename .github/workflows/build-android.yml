@@ -16,6 +16,11 @@ on:
         required: false
         default: 'aarch64,armv7,x86_64'
         type: string
+      tenant:
+        description: 'Tenant id from tenants-registry.json (empty: build the checked-in config)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -100,13 +105,61 @@ jobs:
             ln -sf "$TOOLCHAIN_BIN/llvm-ar" "$TOOLCHAIN_BIN/i686-linux-android-ar" || true
           fi
 
-      - name: Make Gradlew Executable
+      - name: Resolve tenant
+        if: ${{ inputs.tenant != '' }}
+        env:
+          TENANT: ${{ inputs.tenant }}
         run: |
-          chmod +x src-tauri/gen/android/gradlew
+          node -e "
+          const registry = require('./tenants-registry.json');
+          const tenant = registry.tenants.find((entry) => entry.id === process.env.TENANT);
+          if (!tenant) {
+            console.error('Unknown tenant: ' + process.env.TENANT);
+            process.exit(1);
+          }
+          console.log('ALLAMA_TENANT=' + tenant.id);
+          console.log('ALLAMA_SITE_URL=' + tenant.backend_url);
+          if (tenant.bundle_id) {
+            console.log('ALLAMA_BUNDLE_ID=' + tenant.bundle_id);
+          }
+          " >> "$GITHUB_ENV"
+
+          # The name under the icon and the Android application id are not part
+          # of the web config: they are read from tauri.conf.json when the
+          # native shell is built. Without this the app installed as whichever
+          # tenant was last written into that file by hand.
+          node -e "
+          const { readFileSync, writeFileSync } = require('node:fs');
+          const registry = require('./tenants-registry.json');
+          const tenant = registry.tenants.find((entry) => entry.id === process.env.TENANT);
+          const path = 'src-tauri/tauri.conf.json';
+          const config = JSON.parse(readFileSync(path, 'utf8'));
+          config.productName = tenant.appname || tenant.description || tenant.id;
+          if (tenant.bundle_id) {
+            config.identifier = tenant.bundle_id;
+          }
+          writeFileSync(path, JSON.stringify(config, null, 4) + '\n', 'utf8');
+          console.log('Native identity: ' + config.productName + ' (' + config.identifier + ')');
+          "
+          echo "tenant identity applied"
 
       - name: Install Dependencies
         run: |
           npm ci || npm install
+
+      - name: Regenerate the Android project for this tenant
+        if: ${{ inputs.tenant != '' }}
+        run: |
+          # gen/android is generated for one application id. Changing the
+          # identifier without regenerating it leaves a project whose package
+          # directory does not exist, and the build stops on that before it
+          # compiles anything.
+          rm -rf src-tauri/gen/android
+          npx tauri android init --ci
+
+      - name: Make Gradlew Executable
+        run: |
+          chmod +x src-tauri/gen/android/gradlew
 
       - name: Build Web Application
         run: |
@@ -160,14 +213,14 @@ jobs:
       - name: Upload Android APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: allama-android-apk
+          name: allama-android-apk${{ inputs.tenant != '' && format('-{0}', inputs.tenant) || '' }}
           path: src-tauri/gen/android/app/build/outputs/apk/**/*-signed.apk
           retention-days: 30
 
       - name: Upload Android AAB Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: allama-android-aab
+          name: allama-android-aab${{ inputs.tenant != '' && format('-{0}', inputs.tenant) || '' }}
           path: src-tauri/gen/android/app/build/outputs/bundle/**/*.aab
           retention-days: 30
 
