@@ -143,6 +143,10 @@ jobs:
           "
           echo "tenant identity applied"
 
+      - name: Install Dependencies
+        run: |
+          npm ci || npm install
+
       - name: Regenerate the Android project for this tenant
         if: ${{ inputs.tenant != '' }}
         run: |
@@ -156,10 +160,6 @@ jobs:
       - name: Make Gradlew Executable
         run: |
           chmod +x src-tauri/gen/android/gradlew
-
-      - name: Install Dependencies
-        run: |
-          npm ci || npm install
 
       - name: Build Web Application
         run: |
