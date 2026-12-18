@@ -93,7 +93,7 @@
     {
       "id": "allama",
       "backend_url": "https://try.allama.online",
-      "bundle_id": "com.dawwar.online.allama.try",
+      "bundle_id": "com.dawwar.online.allama.trial",
       "local_brand_path": "brands/allama",
       "description": "Allama trial platform",
       "appname": "العلّامة"

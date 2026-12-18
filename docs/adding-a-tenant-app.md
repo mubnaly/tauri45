@@ -23,7 +23,11 @@ In `tenants-registry.json`:
 - `backend_url` is the site the app opens. It is baked into the shipped
   `moodle.config.json`, and the app allows no other site
   (`onlyallowlistedsites`).
-- `bundle_id` is the Android application id. Two entries may not share one.
+- `bundle_id` is the Android application id. Two entries may not share one,
+  and no segment may be a Java keyword: a tenant named `try` cannot have
+  `com.dawwar.online.allama.try`, because `try` is a keyword in the generated
+  Kotlin. The build fails on it before it compiles anything. This tenant is
+  `com.dawwar.online.allama.trial`.
 - `appname` is what the phone shows under the icon; `description` is the
   fallback when it is missing.
 - `branding_api` is for a site that runs IOMAD and answers
