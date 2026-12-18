@@ -89,6 +89,14 @@
       "use_local_brand_folder": true,
       "local_brand_path": "brands/zayyat",
       "description": "Kafe AzZayyat Learning Platform"
+    },
+    {
+      "id": "allama",
+      "backend_url": "https://try.allama.online",
+      "bundle_id": "com.dawwar.online.allama.try",
+      "local_brand_path": "brands/allama",
+      "description": "Allama trial platform",
+      "appname": "العلّامة"
     }
   ],
   "metadata": {

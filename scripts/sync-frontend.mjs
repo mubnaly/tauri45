@@ -37,6 +37,41 @@ if (existsSync(sourceConfig) && existsSync(assetsDir)) {
     console.log('[sync-frontend] Copied moodle.config.json -> www/assets/moodle.config.json');
 }
 
+// 1b. Point this build at the tenant it was started for.
+//
+// The registry carries one entry per tenant and build-tenants.mjs passes the
+// chosen one down as ALLAMA_* environment variables, but the config that ships
+// in the binary was always the same copy: every tenant app opened the same site.
+// A build that names its tenant now writes that tenant's site into the config.
+const targetConfig = resolve(targetWww, 'assets/moodle.config.json');
+const siteUrl = process.env.ALLAMA_SITE_URL;
+if (siteUrl && existsSync(targetConfig)) {
+    const registryPath = resolve(__dirname, '../tenants-registry.json');
+    const tenantId = process.env.ALLAMA_TENANT ?? '';
+    let appname = tenantId;
+    try {
+        const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
+        const entry = (registry.tenants ?? []).find((tenant) => tenant.id === tenantId);
+        if (entry?.appname) {
+            appname = entry.appname;
+        } else if (entry?.description) {
+            appname = entry.description.replace(/ Learning Platform$/i, '').trim() || tenantId;
+        }
+    } catch (err) {
+        console.warn(`[sync-frontend] Could not read the tenant registry: ${err.message}`);
+    }
+
+    const config = JSON.parse(readFileSync(targetConfig, 'utf8'));
+    config.app_id = process.env.ALLAMA_BUNDLE_ID ?? config.app_id;
+    config.appname = appname;
+    config.sitename = appname;
+    config.siteurl = siteUrl;
+    config.sites = [{ url: siteUrl, name: appname }];
+    config.onlyallowlistedsites = true;
+    writeFileSync(targetConfig, `${JSON.stringify(config, null, 4)}\n`, 'utf8');
+    console.log(`[sync-frontend] Tenant ${tenantId || '(unnamed)'} -> ${siteUrl}`);
+}
+
 // 2. Patch index.html with base href and Tauri-Cordova-NativeHttp-SQLite bridge
 let html = readFileSync(targetIndex, 'utf8');
 
