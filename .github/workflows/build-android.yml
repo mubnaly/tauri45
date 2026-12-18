@@ -124,6 +124,25 @@ jobs:
           }
           " >> "$GITHUB_ENV"
 
+          # The name under the icon and the Android application id are not part
+          # of the web config: they are read from tauri.conf.json when the
+          # native shell is built. Without this the app installed as whichever
+          # tenant was last written into that file by hand.
+          node -e "
+          const { readFileSync, writeFileSync } = require('node:fs');
+          const registry = require('./tenants-registry.json');
+          const tenant = registry.tenants.find((entry) => entry.id === process.env.TENANT);
+          const path = 'src-tauri/tauri.conf.json';
+          const config = JSON.parse(readFileSync(path, 'utf8'));
+          config.productName = tenant.appname || tenant.description || tenant.id;
+          if (tenant.bundle_id) {
+            config.identifier = tenant.bundle_id;
+          }
+          writeFileSync(path, JSON.stringify(config, null, 4) + '\n', 'utf8');
+          console.log('Native identity: ' + config.productName + ' (' + config.identifier + ')');
+          "
+          echo "tenant identity applied"
+
       - name: Make Gradlew Executable
         run: |
           chmod +x src-tauri/gen/android/gradlew
