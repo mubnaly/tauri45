@@ -143,6 +143,16 @@ jobs:
           "
           echo "tenant identity applied"
 
+      - name: Regenerate the Android project for this tenant
+        if: ${{ inputs.tenant != '' }}
+        run: |
+          # gen/android is generated for one application id. Changing the
+          # identifier without regenerating it leaves a project whose package
+          # directory does not exist, and the build stops on that before it
+          # compiles anything.
+          rm -rf src-tauri/gen/android
+          npx tauri android init --ci
+
       - name: Make Gradlew Executable
         run: |
           chmod +x src-tauri/gen/android/gradlew
