@@ -144,10 +144,10 @@ pub async fn sync_flush(
             Err(error) => {
                 app.db.execute(
                     "UPDATE mdl_offline_attempts SET status = 'failed', error = ?2 WHERE id = ?1",
-                    &[json!(id), json!(error.clone())],
+                    &[json!(id), json!(error.to_string())],
                 )?;
                 report.failed += 1;
-                report.errors.push(error);
+                report.errors.push(error.to_string());
             }
         }
     }
@@ -198,7 +198,7 @@ pub async fn sync_flush(
             }
             Err(error) => {
                 report.failed += 1;
-                report.errors.push(error);
+                report.errors.push(error.to_string());
             }
         }
     }
@@ -244,7 +244,7 @@ pub async fn sync_flush(
             }
             Err(error) => {
                 report.failed += 1;
-                report.errors.push(error);
+                report.errors.push(error.to_string());
             }
         }
     }
