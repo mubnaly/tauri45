@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 use crate::commands::auth::load_session;
-use crate::network::api;
+use crate::network::api::{self, WsError};
 use crate::AppState;
 use serde_json::{json, Value};
 
@@ -112,7 +112,7 @@ pub async fn ws_call(
     tenant_id: String,
     function: String,
     params: Option<Value>,
-) -> Result<Value, String> {
+) -> Result<Value, WsError> {
     let app = state.inner();
     let session = load_session(app, &tenant_id)?;
     let params = params.unwrap_or_else(|| json!({}));

@@ -13,6 +13,55 @@
 // limitations under the License.
 
 import { invoke } from '@tauri-apps/api/core';
+
+/**
+ * A web-service failure with its code intact.
+ *
+ * The Rust side answers a failed call with `{function, code, message}` (see
+ * `src-tauri/src/network/api.rs`). The code is what a screen branches on: a spent
+ * allowance and a broken site both arrive as a failed call, and only the code
+ * tells them apart without reading the sentence. `message` is the site's own
+ * wording, and it is what the person is shown.
+ */
+export class WsError extends Error {
+    /** Moodle's errorcode (`aiquotareached`, `invalidtoken`, ...), or `network`,
+     * `http`, `invalid_json` when the call never reached Moodle. */
+    readonly code: string;
+    /** The web-service function that failed. */
+    readonly function: string;
+
+    constructor(message: string, code: string, fn: string) {
+        super(message);
+        this.name = 'WsError';
+        this.code = code;
+        this.function = fn;
+    }
+}
+
+/**
+ * Turns whatever a command rejected with into a `WsError`.
+ *
+ * No guessing from the text: a plain string (a command that has not been moved
+ * to the structured error yet) keeps its whole text as the message and reports
+ * `unknown`, because splitting a sentence to recover a code is the failure this
+ * type exists to remove.
+ */
+export function toWsError(error: unknown, fn = ''): WsError {
+    if (error instanceof WsError) {
+        return error;
+    }
+    if (error && typeof error === 'object') {
+        const structured = error as { code?: string; message?: string; function?: string };
+
+        return new WsError(
+            structured.message ?? '',
+            structured.code ?? 'unknown',
+            structured.function ?? fn,
+        );
+    }
+
+    return new WsError(String(error ?? ''), 'unknown', fn);
+}
 import type {
     BadgeFamily,
     BadgeState,
@@ -140,7 +189,10 @@ class TauriBridge implements AllamaBridge {
     }
 
     wsCall<T>(tenantId: string, func: string, params?: Record<string, unknown>): Promise<T> {
-        return invoke('ws_call', { tenantId, function: func, params: params ?? {} });
+        return invoke<T>('ws_call', { tenantId, function: func, params: params ?? {} })
+            .catch((error: unknown) => {
+                throw toWsError(error, func);
+            });
     }
 
     query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
